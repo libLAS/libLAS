@@ -83,6 +83,22 @@ static const char *apszUnitMap[] = {
     NULL, NULL
 };
 
+/* append at most n bytes of src to the NUL-terminated dst of capacity cap */
+static void AppendCapped(char* dst, size_t cap, const char* src, size_t n)
+{
+  size_t len = strlen(dst);
+  if(len + 1 >= cap)
+    return;
+  size_t room = cap - 1 - len;
+  size_t srclen = strlen(src);
+  if(n > srclen)
+    n = srclen;
+  if(n > room)
+    n = room;
+  memcpy(dst + len, src, n);
+  dst[len + n] = '\0';
+}
+
 /************************************************************************/
 /*                     ImagineCitationTranslation()                     */
 /*                                                                      */
@@ -163,9 +179,8 @@ char* ImagineCitationTranslation(char* psCitation, geokey_t keyID)
           p1 = p2;
         if(p1 >= p)
         {
-          strncat(name, p, p1-p+1);
-          strcat(name, "|");
-          name[strlen(name)] = '\0';
+          AppendCapped(name, sizeof(name), p, p1-p+1);
+          AppendCapped(name, sizeof(name), "|", 1);
         }
       }
     }
@@ -194,9 +209,9 @@ char* ImagineCitationTranslation(char* psCitation, geokey_t keyID)
       if(p && p1 && p1>p)
       {
         if(EQUAL(keyNames[i], "Units = "))
-          strcat(name, "LUnits = ");
+          AppendCapped(name, sizeof(name), "LUnits = ", strlen("LUnits = "));
         else
-          strcat(name, keyNames[i]);
+          AppendCapped(name, sizeof(name), keyNames[i], strlen(keyNames[i]));
         if(p1[0] == '\0' || p1[0] == '\n' || p1[0] == ' ')
           p1 --;
         char* p2 = p1 - 1;
@@ -206,9 +221,8 @@ char* ImagineCitationTranslation(char* psCitation, geokey_t keyID)
           p1 = p2;
         if(p1 >= p)
         {
-          strncat(name, p, p1-p+1);
-          strcat(name, "|");
-          name[strlen(name)] = '\0';
+          AppendCapped(name, sizeof(name), p, p1-p+1);
+          AppendCapped(name, sizeof(name), "|", 1);
         }
       }
     }
@@ -576,8 +590,11 @@ OGRBoolean CheckCitationKeyForStatePlaneUTM(GTIF* hGTIF, GTIFDefn* psDefn, OGRSp
       const char* pReturn = strchr( pStr, '\n');
 #if GDAL_VERSION_NUM >=1900
       char CSName[128];
-      strncpy(CSName, pStr, pReturn-pStr);
-      CSName[pReturn-pStr] = '\0';
+      size_t nCSName = pReturn ? (size_t)(pReturn-pStr) : strlen(pStr);
+      if( nCSName > sizeof(CSName) - 1 )
+        nCSName = sizeof(CSName) - 1;
+      memcpy(CSName, pStr, nCSName);
+      CSName[nCSName] = '\0';
       if( poSRS->ImportFromESRIStatePlaneWKT(0, NULL, NULL, 32767, CSName) == OGRERR_NONE )
       {
         // for some erdas citation keys, the state plane CS name is incomplete, the unit check is necessary.
@@ -700,32 +717,30 @@ void CheckUTM( GTIFDefn * psDefn, char * pszCtString )
 
   char* p = strstr(pszCtString, "Datum = ");
   char datumName[128];
+  datumName[0] = '\0';
   if(p)
   {
     p += strlen("Datum = ");
     char* p1 = strchr(p, '|');
-    if(p1)
-    {
-      strncpy(datumName, p, (p1-p));
-      datumName[p1-p] = '\0';
-    }
-    else
-      strcpy(datumName, p);
+    size_t n = p1 ? (size_t)(p1-p) : strlen(p);
+    if(n > sizeof(datumName) - 1)
+      n = sizeof(datumName) - 1;
+    memcpy(datumName, p, n);
+    datumName[n] = '\0';
   }
 
   char utmName[64];
+  utmName[0] = '\0';
   p = strstr(pszCtString, "UTM Zone ");
   if(p)
   {
     p += strlen("UTM Zone ");
     char* p1 = strchr(p, '|');
-    if(p1)
-    {
-      strncpy(utmName, p, (p1-p));
-      utmName[p1-p] = '\0';
-    }
-    else
-      strcpy(utmName, p);
+    size_t n = p1 ? (size_t)(p1-p) : strlen(p);
+    if(n > sizeof(utmName) - 1)
+      n = sizeof(utmName) - 1;
+    memcpy(utmName, p, n);
+    utmName[n] = '\0';
   }
 
   for(int i=0; apszUtmProjCode[i]!=NULL; i += 3)

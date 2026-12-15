@@ -7,7 +7,9 @@
 //
 #include <liblas/liblas.hpp>
 #include <tut/tut.hpp>
+#include <algorithm>
 #include <string>
+#include <vector>
 #include <stdexcept>
 #include "common.hpp"
 #include "liblas_test.hpp"
@@ -336,6 +338,103 @@ namespace tut
 
         // Cleanup 
         std::remove(tmpfile_.c_str());
+    }
+
+    // GeoTIFF citation strings are copied into fixed-size buffers while the
+    // SRS is parsed. Build GeoKeyDirectory and GeoAsciiParams VLRs in memory
+    // and ask for the WKT; an over-long citation must not write past the
+    // destination buffer.
+    namespace
+    {
+        liblas::VariableRecord make_geovlr(uint16_t id, std::vector<uint8_t> const& data)
+        {
+            liblas::VariableRecord vlr;
+            vlr.SetUserId("LASF_Projection");
+            vlr.SetRecordId(id);
+            vlr.SetRecordLength(static_cast<uint16_t>(data.size()));
+            vlr.SetData(data);
+            return vlr;
+        }
+
+        void push16(std::vector<uint8_t>& v, uint16_t x)
+        {
+            v.push_back(static_cast<uint8_t>(x & 0xff));
+            v.push_back(static_cast<uint8_t>(x >> 8));
+        }
+
+        // citation_key: 3073 (PCSCitationGeoKey) or 1026 (GTCitationGeoKey)
+        std::string wkt_for_citation(uint16_t citation_key, std::string const& citation)
+        {
+            // keys must be sorted by key id
+            uint16_t const keys[][4] = {
+                { 1024, 0, 1, 1 },      // GTModelTypeGeoKey = ModelTypeProjected
+                { 1025, 0, 1, 1 },      // GTRasterTypeGeoKey = PixelIsArea
+                { citation_key, 34737, static_cast<uint16_t>(citation.size()), 0 },
+                { 3072, 0, 1, 32767 }   // ProjectedCSTypeGeoKey = user-defined
+            };
+            std::vector<uint8_t> dir;
+            push16(dir, 1); push16(dir, 1); push16(dir, 0); push16(dir, 4);
+            uint16_t sorted[4][4];
+            std::copy(&keys[0][0], &keys[0][0] + 16, &sorted[0][0]);
+            for (int i = 0; i < 4; ++i)
+                for (int j = i + 1; j < 4; ++j)
+                    if (sorted[j][0] < sorted[i][0])
+                        for (int k = 0; k < 4; ++k)
+                            std::swap(sorted[i][k], sorted[j][k]);
+            for (int i = 0; i < 4; ++i)
+                for (int k = 0; k < 4; ++k)
+                    push16(dir, sorted[i][k]);
+
+            std::vector<uint8_t> ascii(citation.begin(), citation.end());
+
+            std::vector<liblas::VariableRecord> vlrs;
+            vlrs.push_back(make_geovlr(34735, dir));
+            vlrs.push_back(make_geovlr(34737, ascii));
+
+            liblas::SpatialReference ref;
+            ref.SetVLRs(vlrs);
+            // GetGTIF() builds the GeoTIFF handle from the VLRs; GetWKT() decodes it
+            ref.GetGTIF();
+            return ref.GetWKT();
+        }
+    }
+
+    // UTM citation: datum name longer than the destination buffer
+    template<>
+    template<>
+    void to::test<10>()
+    {
+        // fits (127 characters): parsed as before
+        wkt_for_citation(3073, "UTM Zone 17N|Datum = " + std::string(127, 'A') + "|");
+        // does not fit: must be truncated, not written past the buffer
+        wkt_for_citation(3073, "UTM Zone 17N|Datum = " + std::string(400, 'A') + "|");
+        // no terminating '|' after the datum name
+        wkt_for_citation(3073, "UTM Zone 17N|Datum = " + std::string(400, 'A'));
+        // no datum, unit name longer than the destination buffer
+        wkt_for_citation(3073, "UTM Zone " + std::string(150, 'C'));
+        wkt_for_citation(3073, "UTM Zone " + std::string(150, 'C') + "|");
+        // a regular citation is still accepted
+        wkt_for_citation(3073, "UTM Zone 17N|Datum = NAD83|");
+    }
+
+    // State Plane citation: name longer than the destination buffer, and
+    // a name that is not newline-terminated
+    template<>
+    template<>
+    void to::test<11>()
+    {
+        wkt_for_citation(1026, "Projection Name = _StatePlane_" + std::string(100, 'B') + "\n|");
+        wkt_for_citation(1026, "Projection Name = _StatePlane_" + std::string(128, 'B') + "\n|");
+        wkt_for_citation(1026, "Projection Name = _StatePlane_" + std::string(20, 'B') + "|");
+    }
+
+    // Erdas Imagine citation: values longer than the destination buffer
+    template<>
+    template<>
+    void to::test<12>()
+    {
+        wkt_for_citation(3073, "IMAGINE GeoTIFF Support\n$X\n" + std::string(243, 'A') + "|");
+        wkt_for_citation(3073, "IMAGINE GeoTIFF Support\n$X\n" + std::string(400, 'A') + "|");
     }
 
 #endif
