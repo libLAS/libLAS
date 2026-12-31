@@ -45,6 +45,38 @@
 #define ABS(x) (((x) < 0) ? (-1 * (x)) : (x))
 #endif
 
+/************************************************************************/
+/*      Type-checked access to GeoTIFF keys                             */
+/*                                                                      */
+/*      GTIFKeyGet() copies elements of whatever type the key has in    */
+/*      the file, so the count argument only limits the number of       */
+/*      bytes if the key has the expected type. The functions below     */
+/*      treat a key of another type as missing: they return 0 and       */
+/*      leave the destination unchanged. They only need GTIFKeyInfo(),  */
+/*      so they work with every libgeotiff version.                     */
+/************************************************************************/
+inline bool GeoKeyHasType(GTIF* hGTIF, geokey_t key, tagtype_t expected)
+{
+    int size = 0;
+    tagtype_t type = TYPE_UNKNOWN;
+    return GTIFKeyInfo(hGTIF, key, &size, &type) > 0 && type == expected;
+}
+
+inline int GetGeoKeyASCII(GTIF* hGTIF, geokey_t key, char* value, int size)
+{
+    return GeoKeyHasType(hGTIF, key, TYPE_ASCII) ? GTIFKeyGet(hGTIF, key, value, 0, size) : 0;
+}
+
+inline int GetGeoKeySHORT(GTIF* hGTIF, geokey_t key, short* value)
+{
+    return GeoKeyHasType(hGTIF, key, TYPE_SHORT) ? GTIFKeyGet(hGTIF, key, value, 0, 1) : 0;
+}
+
+inline int GetGeoKeyDOUBLE(GTIF* hGTIF, geokey_t key, double* value)
+{
+    return GeoKeyHasType(hGTIF, key, TYPE_DOUBLE) ? GTIFKeyGet(hGTIF, key, value, 0, 1) : 0;
+}
+
 char* ImagineCitationTranslation(char* psCitation, geokey_t keyID);
 char** CitationStringParse(char* psCitation, geokey_t keyID);
 
