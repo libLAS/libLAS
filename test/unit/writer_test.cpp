@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <bitset>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include "liblas_test.hpp"
 #include "common.hpp"
@@ -351,6 +352,37 @@ namespace tut
         }
     }
 
+    // Header padding is zero-filled and sits between the header and the points
+    template<>
+    template<>
+    void to::test<7>()
+    {
+        std::size_t const header_size = 227;
+        std::size_t const padding = 300;
+        std::size_t const point_size = 20;
 
+        {
+            std::ofstream ofs(tmpfile_.c_str(), std::ios::out | std::ios::binary);
+            liblas::Header header;
+            header.SetDataFormatId(liblas::ePointFormat0);
+            header.SetHeaderPadding(padding);
+            liblas::Writer writer(ofs, header);
+            liblas::Point point(&writer.GetHeader());
+            point.SetCoordinates(10.0, 20.0, 30.0);
+            writer.WritePoint(point);
+        }
+
+        {
+            std::ifstream ifs(tmpfile_.c_str(), std::ios::in | std::ios::binary);
+            liblas::Reader reader(ifs);
+            ensure_equals("data offset", reader.GetHeader().GetDataOffset(), header_size + padding);
+            ensure("point can be read", reader.ReadNextPoint());
+            ensure_distance(reader.GetPoint().GetX(), 10.0, 0.01);
+        }
+
+        std::ifstream ifs(tmpfile_.c_str(), std::ios::in | std::ios::binary);
+        std::string const content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+        ensure_equals("file size", content.size(), header_size + padding + point_size);
+        ensure("padding is zero", content.substr(header_size, padding) == std::string(padding, '\0'));
+    }
 }
-

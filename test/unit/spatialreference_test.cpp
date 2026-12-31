@@ -548,6 +548,20 @@ namespace tut
         ensure("SRS is read", !wkt_for_keys(keys, 8, citation).empty());
     }
 
+    // A GeoTIFF key directory shorter than its own header is ignored
+    template<>
+    template<>
+    void to::test<15>()
+    {
+        for (std::size_t size = 1; size < 8; ++size)
+        {
+            std::vector<uint8_t> const directory(size, 1);
+            std::vector<liblas::VariableRecord> const vlrs(1, make_geovlr(34735, directory));
+            liblas::SpatialReference ref(vlrs);
+            ensure_equals("no SRS", ref.GetWKT(), "");
+        }
+    }
+
 #endif
 
 }
