@@ -329,7 +329,7 @@ void SetLinearUnitCitation(GTIF* psGTIF, const char* pszLinearUOMName)
     char szName[512];
     CPLString osCitation;
     int n = 0;
-    if( GTIFKeyGet( psGTIF, PCSCitationGeoKey, szName, 0, sizeof(szName) ) )
+    if( GetGeoKeyASCII(psGTIF, PCSCitationGeoKey, szName, sizeof(szName)) )
         n = strlen(szName);
     if(n>0)
     {
@@ -360,7 +360,7 @@ void SetGeogCSCitation(GTIF * psGTIF, OGRSpatialReference *poSRS, const char* an
     char szName[256];
     CPLString osCitation;
     size_t n = 0;
-    if( GTIFKeyGet( psGTIF, GeogCitationGeoKey, szName, 0, sizeof(szName) ) )
+    if( GetGeoKeyASCII(psGTIF, GeogCitationGeoKey, szName, sizeof(szName)) )
         n = strlen(szName);
     if (n == 0)
         return;
@@ -478,8 +478,7 @@ OGRBoolean SetCitationToSRS(GTIF* hGTIF, char* szCTString, int nCTStringLen,
             }
       }
       if( unitSize == 0.0 )
-        GTIFKeyGet(hGTIF, ProjLinearUnitSizeGeoKey, &unitSize, 0,
-                         sizeof(unitSize) );
+        GetGeoKeyDOUBLE(hGTIF, ProjLinearUnitSizeGeoKey, &unitSize);
       poSRS->SetLinearUnits( ctNames[CitLUnitsName], unitSize);
       *linearUnitIsSet = TRUE;
     }
@@ -571,7 +570,7 @@ OGRBoolean CheckCitationKeyForStatePlaneUTM(GTIF* hGTIF, GTIFDefn* psDefn, OGRSp
   units[0] = '\0';
 
   OGRBoolean hasUnits = FALSE;
-  if( GTIFKeyGet( hGTIF, GTCitationGeoKey, szCTString, 0, sizeof(szCTString) ) )
+  if( GetGeoKeyASCII(hGTIF, GTCitationGeoKey, szCTString, sizeof(szCTString)) )
   {
     if( strstr(szCTString, "us") && strstr(szCTString, "survey")
      && (strstr(szCTString, "feet") || strstr(szCTString, "foot")))
@@ -653,7 +652,7 @@ OGRBoolean CheckCitationKeyForStatePlaneUTM(GTIF* hGTIF, GTIFDefn* psDefn, OGRSp
 
   /* check PCSCitationGeoKey if it exists */
   szCTString[0] = '\0';
-  if( hGTIF && GTIFKeyGet( hGTIF, PCSCitationGeoKey, szCTString, 0, sizeof(szCTString)) )  
+  if( hGTIF && GetGeoKeyASCII(hGTIF, PCSCitationGeoKey, szCTString, sizeof(szCTString)) )
   {
       /* For tif created by LEICA(ERDAS), ESRI state plane pe string was used and */
       /* the state plane zone is given in PCSCitation. Therefore try Esri pe string first. */

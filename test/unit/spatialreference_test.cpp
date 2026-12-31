@@ -437,6 +437,117 @@ namespace tut
         wkt_for_citation(3073, "IMAGINE GeoTIFF Support\n$X\n" + std::string(400, 'A') + "|");
     }
 
+    // Keys stored with a type other than the one the GeoTIFF specification
+    // demands are treated as missing. Otherwise the size of the destination
+    // would be counted in elements of the wrong type.
+    namespace
+    {
+        struct geokey { uint16_t id, location, count, value; };
+
+        // keys must be sorted by id
+        std::string wkt_for_keys(std::vector<geokey> const& keys, std::size_t doubles, std::string const& ascii)
+        {
+            std::vector<uint8_t> dir;
+            push16(dir, 1); push16(dir, 1); push16(dir, 0); push16(dir, static_cast<uint16_t>(keys.size()));
+            for (std::size_t i = 0; i < keys.size(); ++i)
+            {
+                push16(dir, keys[i].id); push16(dir, keys[i].location);
+                push16(dir, keys[i].count); push16(dir, keys[i].value);
+            }
+
+            std::vector<liblas::VariableRecord> vlrs;
+            vlrs.push_back(make_geovlr(34735, dir));
+            if (doubles > 0)
+                vlrs.push_back(make_geovlr(34736, std::vector<uint8_t>(doubles * 8, 0x41)));
+            if (!ascii.empty())
+                vlrs.push_back(make_geovlr(34737, std::vector<uint8_t>(ascii.begin(), ascii.end())));
+
+            liblas::SpatialReference ref;
+            ref.SetVLRs(vlrs);
+            ref.GetGTIF();
+            return ref.GetWKT(liblas::SpatialReference::eCompoundOK);
+        }
+
+        // Base directory for a coordinate system without EPSG codes, plus one key
+        std::vector<geokey> with_key(uint16_t model, geokey const* extra)
+        {
+            geokey const base[] = {
+                { 1024, 0, 1, model },  // GTModelTypeGeoKey
+                { 1025, 0, 1, 1 },      // GTRasterTypeGeoKey = PixelIsArea
+                { 2048, 0, 1, 32767 },  // GeographicTypeGeoKey = user-defined
+                { 3072, 0, 1, 32767 },  // ProjectedCSTypeGeoKey = user-defined
+                { 4096, 0, 1, 5703 }    // VerticalCSTypeGeoKey = NAVD88 height
+            };
+            std::vector<geokey> keys;
+            for (int i = 0; i < 5; ++i)
+            {
+                if (extra && extra->id < base[i].id) { keys.push_back(*extra); extra = 0; }
+                if (extra && extra->id == base[i].id) { keys.push_back(*extra); extra = 0; continue; }
+                keys.push_back(base[i]);
+            }
+            if (extra) keys.push_back(*extra);
+            return keys;
+        }
+    }
+
+    // Citation keys with a type other than ASCII
+    template<>
+    template<>
+    void to::test<13>()
+    {
+        uint16_t const citations[] = { 1026, 2049, 3073, 4097 };
+        uint16_t const models[] = { 1, 2, 3, 32767 };       // projected, geographic, geocentric, user-defined
+        for (int m = 0; m < 4; ++m)
+        {
+            uint16_t const model = models[m];
+            std::string const missing = wkt_for_keys(with_key(model, 0), 0, "");
+            for (int i = 0; i < 4; ++i)
+            {
+                geokey const as_double = { citations[i], 34736, 700, 0 };
+                ensure_equals("DOUBLE citation is ignored", wkt_for_keys(with_key(model, &as_double), 700, ""), missing);
+                geokey const as_short = { citations[i], 0, 1, 0x4141 };
+                ensure_equals("SHORT citation is ignored", wkt_for_keys(with_key(model, &as_short), 0, ""), missing);
+            }
+        }
+
+        // a citation of the right type is still used
+        geokey const as_ascii = { 1026, 34737, 9, 0 };
+        ensure("ASCII citation is used",
+               wkt_for_keys(with_key(1, &as_ascii), 0, "Test site|").find("Test site") != std::string::npos);
+    }
+
+    // Numeric keys with the wrong type or too many values
+    template<>
+    template<>
+    void to::test<14>()
+    {
+        // SHORT expected: ProjLinearUnitsInterpCorrectGeoKey (GDAL), ProjLinearUnitsGeoKey,
+        // VerticalDatumGeoKey and VerticalUnitsGeoKey
+        uint16_t const shorts[] = { 3059, 3076, 4098, 4099 };
+        std::string const missing = wkt_for_keys(with_key(1, 0), 0, "");
+        for (int i = 0; i < 4; ++i)
+        {
+            geokey const as_double = { shorts[i], 34736, 1, 0 };
+            ensure_equals("DOUBLE value is ignored", wkt_for_keys(with_key(1, &as_double), 1, ""), missing);
+        }
+
+        // VerticalCSTypeGeoKey: the key of the base directory is replaced
+        geokey const vertical = { 4096, 34736, 1, 0 };
+        std::vector<geokey> no_vertical = with_key(1, 0);
+        no_vertical.pop_back();
+        ensure_equals("DOUBLE vertical CS is ignored",
+                      wkt_for_keys(with_key(1, &vertical), 1, ""), wkt_for_keys(no_vertical, 0, ""));
+
+        // ProjLinearUnitSizeGeoKey: a single DOUBLE, read for an Imagine citation with a linear unit
+        std::string const citation = "PCS Name = Test|LUnits = unknown unit|";
+        std::vector<geokey> keys = with_key(1, 0);
+        geokey const pcs_citation = { 3073, 34737, static_cast<uint16_t>(citation.size()), 0 };
+        geokey const unit_size = { 3077, 34736, 8, 0 };
+        keys.insert(keys.begin() + 4, unit_size);
+        keys.insert(keys.begin() + 4, pcs_citation);
+        ensure("SRS is read", !wkt_for_keys(keys, 8, citation).empty());
+    }
+
 #endif
 
 }

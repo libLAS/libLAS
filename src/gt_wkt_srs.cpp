@@ -291,7 +291,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
         char    szPeStr[2400];
 
         /** check if there is a pe string citation key **/
-        if( GTIFKeyGet( hGTIF, PCSCitationGeoKey, szPeStr, 0, sizeof(szPeStr) ) &&
+        if( GetGeoKeyASCII(hGTIF, PCSCitationGeoKey, szPeStr, sizeof(szPeStr)) &&
             strstr(szPeStr, "ESRI PE String = " ) )
         {
             pszWKT = CPLStrdup( szPeStr + strlen("ESRI PE String = ") );
@@ -325,10 +325,8 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
             {
                 // Handle citation.
                 strcpy( szPCSName, "unnamed" );
-                if( !GTIFKeyGet( hGTIF, GTCitationGeoKey, szPCSName,
-                                 0, sizeof(szPCSName) ) )
-                    GTIFKeyGet( hGTIF, GeogCitationGeoKey, szPCSName,
-                                0, sizeof(szPCSName) );
+                if( !GetGeoKeyASCII(hGTIF, GTCitationGeoKey, szPCSName, sizeof(szPCSName)) )
+                    GetGeoKeyASCII(hGTIF, GeogCitationGeoKey, szPCSName, sizeof(szPCSName));
 
                 GTIFCleanupImagineNames( szPCSName );
                 oSRS.SetLocalCS( szPCSName );
@@ -360,10 +358,8 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
         char    szName[300];
 
         strcpy( szName, "unnamed" );
-        if( !GTIFKeyGet( hGTIF, GTCitationGeoKey, szName,
-                         0, sizeof(szName) ) )
-            GTIFKeyGet( hGTIF, GeogCitationGeoKey, szName,
-                        0, sizeof(szName) );
+        if( !GetGeoKeyASCII(hGTIF, GTCitationGeoKey, szName, sizeof(szName)) )
+            GetGeoKeyASCII(hGTIF, GeogCitationGeoKey, szName, sizeof(szName));
 
         oSRS.SetGeocCS( szName );
 
@@ -432,8 +428,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
 /* -------------------------------------------------------------------- */
     short bLinearUnitsMarkedCorrect = FALSE;
 
-    GTIFKeyGet(hGTIF, (geokey_t) ProjLinearUnitsInterpCorrectGeoKey,
-               &bLinearUnitsMarkedCorrect, 0, 1);
+    GetGeoKeySHORT(hGTIF, (geokey_t) ProjLinearUnitsInterpCorrectGeoKey, &bLinearUnitsMarkedCorrect);
 
     if( EQUAL(pszLinearUnits,"BROKEN")
         && psDefn->Projection == KvUserDefined
@@ -484,8 +479,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
 
             oSRS.SetAuthority( "PROJCS", "EPSG", psDefn->PCS );
         }
-        else if(hGTIF && GTIFKeyGet( hGTIF, PCSCitationGeoKey, szCTString, 0,
-                                     sizeof(szCTString)) )
+        else if(hGTIF && GetGeoKeyASCII(hGTIF, PCSCitationGeoKey, szCTString, sizeof(szCTString)) )
         {
             if (!SetCitationToSRS(hGTIF, szCTString, sizeof(szCTString),
                                   PCSCitationGeoKey, &oSRS, &linearUnitIsSet))
@@ -495,7 +489,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
         {
             if( hGTIF )
             {
-                GTIFKeyGet( hGTIF, GTCitationGeoKey, szCTString, 0, sizeof(szCTString) );
+                GetGeoKeyASCII(hGTIF, GTCitationGeoKey, szCTString, sizeof(szCTString));
                 if(!SetCitationToSRS(hGTIF, szCTString, sizeof(szCTString),
                                      GTCitationGeoKey, &oSRS, &linearUnitIsSet))
                     oSRS.SetNode( "PROJCS", szCTString );
@@ -518,7 +512,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
 
         /* Handle ESRI PE string in citation */
         szCTString[0] = '\0';
-        if( hGTIF && GTIFKeyGet( hGTIF, GTCitationGeoKey, szCTString, 0, sizeof(szCTString) ) )
+        if( hGTIF && GetGeoKeyASCII(hGTIF, GTCitationGeoKey, szCTString, sizeof(szCTString)) )
             SetCitationToSRS(hGTIF, szCTString, sizeof(szCTString), GTCitationGeoKey, &oSRS, &linearUnitIsSet);
     }
 
@@ -536,8 +530,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
 
     if( !GTIFGetGCSInfo( psDefn->GCS, &pszGeogName, NULL, NULL, NULL )
         && hGTIF != NULL
-        && GTIFKeyGet( hGTIF, GeogCitationGeoKey, szGCSName, 0,
-                       sizeof(szGCSName)) )
+        && GetGeoKeyASCII(hGTIF, GeogCitationGeoKey, szGCSName, sizeof(szGCSName)) )
     {
         GetGeogCSFromCitation(szGCSName, sizeof(szGCSName),
                               GeogCitationGeoKey,
@@ -560,8 +553,8 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
     }
     else
     {
-        GTIFKeyGet(hGTIF, GeogSemiMajorAxisGeoKey, &(psDefn->SemiMajor), 0, 1 );
-        GTIFKeyGet(hGTIF, GeogInvFlatteningGeoKey, &dfInvFlattening, 0, 1 );
+        GetGeoKeyDOUBLE(hGTIF, GeogSemiMajorAxisGeoKey, &(psDefn->SemiMajor));
+        GetGeoKeyDOUBLE(hGTIF, GeogInvFlatteningGeoKey, &dfInvFlattening);
     }
     if( !pszPMName )
     {
@@ -569,7 +562,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
         GTIFToCPLRecycleString( &pszPMName );
     }
     else
-        GTIFKeyGet(hGTIF, GeogPrimeMeridianLongGeoKey, &(psDefn->PMLongToGreenwich), 0, 1 );
+        GetGeoKeyDOUBLE(hGTIF, GeogPrimeMeridianLongGeoKey, &(psDefn->PMLongToGreenwich));
 
     if( !pszAngularUnits )
     {
@@ -581,7 +574,7 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
     }
     else
     {
-        GTIFKeyGet(hGTIF, GeogAngularUnitSizeGeoKey, &(psDefn->UOMAngleInDegrees), 0, 1 );
+        GetGeoKeyDOUBLE(hGTIF, GeogAngularUnitSizeGeoKey, &(psDefn->UOMAngleInDegrees));
         aUnitGot = TRUE;
     }
 
@@ -679,8 +672,8 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
             adfParm[2] *= psDefn->UOMAngleInDegrees;
             adfParm[3] *= psDefn->UOMAngleInDegrees;
         }
-        int unitCode = 0;
-        GTIFKeyGet(hGTIF, ProjLinearUnitsGeoKey, &unitCode, 0, 1  );
+        short unitCode = 0;
+        GetGeoKeySHORT(hGTIF, ProjLinearUnitsGeoKey, &unitCode);
         if(unitCode != KvUserDefined)
         {
             adfParm[5] /= psDefn->UOMLengthInMeters;
@@ -879,15 +872,14 @@ char *GTIFGetOGISDefn( GTIF *hGTIF, GTIFDefn * psDefn )
     char citation[2048];
 
     // Don't do anything if there is no apparent vertical information.
-    GTIFKeyGet( hGTIF, VerticalCSTypeGeoKey, &verticalCSType, 0, 1 );
-    GTIFKeyGet( hGTIF, VerticalDatumGeoKey, &verticalDatum, 0, 1 );
-    GTIFKeyGet( hGTIF, VerticalUnitsGeoKey, &verticalUnits, 0, 1 );
+    GetGeoKeySHORT(hGTIF, VerticalCSTypeGeoKey, &verticalCSType);
+    GetGeoKeySHORT(hGTIF, VerticalDatumGeoKey, &verticalDatum);
+    GetGeoKeySHORT(hGTIF, VerticalUnitsGeoKey, &verticalUnits);
 
     if( (verticalCSType != -1 || verticalDatum != -1 || verticalUnits != -1)
         && (oSRS.IsGeographic() || oSRS.IsProjected() || oSRS.IsLocal()) )
     {
-        if( !GTIFKeyGet( hGTIF, VerticalCitationGeoKey, &citation,
-                         0, sizeof(citation) ) )
+        if( !GetGeoKeyASCII(hGTIF, VerticalCitationGeoKey, citation, sizeof(citation)) )
             strcpy( citation, "unknown" );
 
 /* -------------------------------------------------------------------- */
@@ -2135,10 +2127,10 @@ int GTIFSetFromOGISDefn( GTIF * psGTIF, const char *pszOGCWKT )
 /* -------------------------------------------------------------------- */
     double dfFE = 0.0, dfFN = 0.0;
 
-    if( (GTIFKeyGet(psGTIF, ProjFalseEastingGeoKey, &dfFE, 0, 1)
-         || GTIFKeyGet(psGTIF, ProjFalseNorthingGeoKey, &dfFN, 0, 1)
-         || GTIFKeyGet(psGTIF, ProjFalseOriginEastingGeoKey, &dfFE, 0, 1)
-         || GTIFKeyGet(psGTIF, ProjFalseOriginNorthingGeoKey, &dfFN, 0, 1))
+    if( (GetGeoKeyDOUBLE(psGTIF, ProjFalseEastingGeoKey, &dfFE)
+         || GetGeoKeyDOUBLE(psGTIF, ProjFalseNorthingGeoKey, &dfFN)
+         || GetGeoKeyDOUBLE(psGTIF, ProjFalseOriginEastingGeoKey, &dfFE)
+         || GetGeoKeyDOUBLE(psGTIF, ProjFalseOriginNorthingGeoKey, &dfFN))
         && (dfFE != 0.0 || dfFN != 0.0)
         && nUOMLengthCode != 9001 )
     {
@@ -2422,8 +2414,7 @@ CPLErr GTIFWktFromMemBufEx( int nSize, unsigned char *pabyBuffer,
 
     hGTIF = GTIFNew(hTIFF);
 
-    if( hGTIF != NULL && GTIFKeyGet(hGTIF, GTRasterTypeGeoKey, &nRasterType,
-                0, 1 ) == 1
+    if( hGTIF != NULL && GetGeoKeySHORT(hGTIF, GTRasterTypeGeoKey, &nRasterType) == 1
         && nRasterType == (short) RasterPixelIsPoint )
     {
         bPixelIsPoint = true;
