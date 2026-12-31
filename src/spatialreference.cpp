@@ -509,9 +509,11 @@ const GTIF* SpatialReference::GetGTIF()
             };
 #pragma pack(pop)
 
-            ShortKeyHeader *header = (ShortKeyHeader *)data.data();
-            if (header)
+            // Ignore a record that is too short to hold the header of the key directory.
+            if (data.size() >= sizeof(ShortKeyHeader))
             {
+                ShortKeyHeader *header = (ShortKeyHeader *)data.data();
+
                 // Calculate the number of shorts in the VLR data.
                 // The '+ 1' accounts for the header itself.
                 int count = (header->numKeys + 1) * 4;

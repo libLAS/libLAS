@@ -304,8 +304,10 @@ void Header::write()
 
         // if we have padding, we should write it
         if (m_header.GetHeaderPadding() > 0) {
-            m_ofs.seekp(m_header.GetHeaderSize() + m_header.GetVLRBlockSize(), std::ios::end);
-            detail::write_n(m_ofs, "\0", m_header.GetHeaderPadding());
+            // The padding fills the gap between the VLRs and the point data.
+            m_ofs.seekp(m_header.GetHeaderSize() + m_header.GetVLRBlockSize(), std::ios::beg);
+            std::vector<uint8_t> const padding(m_header.GetHeaderPadding(), 0);
+            detail::write_n(m_ofs, padding.front(), m_header.GetHeaderPadding());
         }
 
         // Write the 1.0 pad signature if we need to.
