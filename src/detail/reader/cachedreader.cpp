@@ -224,39 +224,18 @@ void CachedReaderImpl::ReadCachedPoint(uint32_t position) {
 
 void CachedReaderImpl::ReadNextPoint()
 {
-    if (m_cache_read_position == m_size )
+    // Read until a point passes the filters
+    do
     {
-        throw std::out_of_range("file has no more points to read, end of file reached");
-    }
-    
-    // PointPtr ptr = ReadCachedPoint(m_cache_read_position, header);
-    ReadCachedPoint(m_cache_read_position);
-    ++m_cache_read_position;
+        if (m_cache_read_position >= m_size)
+        {
+            throw std::out_of_range("file has no more points to read, end of file reached");
+        }
 
-    // Filter the points and continue reading until we either find 
-    // one to keep or throw an exception.
-
-    bool bLastPoint = false;
-    if (!FilterPoint(*m_point))
-    {
         ReadCachedPoint(m_cache_read_position);
         ++m_cache_read_position;
-
-        while (!FilterPoint(*m_point))
-        {
-            ReadCachedPoint(m_cache_read_position);
-            ++m_cache_read_position;
-            if (m_current == m_size) 
-            {
-                bLastPoint = true;
-                break;
-            }
-        }
     }
-
-    if (bLastPoint)
-        throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-    
+    while (!FilterPoint(*m_point));
 }
 
 liblas::Point const& CachedReaderImpl::ReadPointAt(std::size_t n)

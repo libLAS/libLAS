@@ -12,6 +12,7 @@
 #include <tut/tut.hpp>
 #include <fstream>
 #include <string>
+#include <vector>
 #include "liblas_test.hpp"
 #include "common.hpp"
 
@@ -190,6 +191,56 @@ namespace tut
         test_laszip_vlr(header);
 
         return;
+    }
+
+    // Filters give the same points for LAS and LAZ, also at the end of the file
+    template<>
+    template<>
+    void to::test<5>()
+    {
+        std::ifstream ifs_las(file_las.c_str(), std::ios::in | std::ios::binary);
+        std::ifstream ifs_laz(file_laz.c_str(), std::ios::in | std::ios::binary);
+        liblas::ReaderFactory factory;
+        liblas::Reader reader_las = factory.CreateWithStream(ifs_las);
+        liblas::Reader reader_laz = factory.CreateWithStream(ifs_laz);
+
+        // Keep the first and the last point only
+        std::size_t const count = reader_las.GetHeader().GetPointRecordsCount();
+        reader_las.ReadPointAt(0);
+        double const first = reader_las.GetPoint().GetTime();
+        reader_las.ReadPointAt(count - 1);
+        double const last = reader_las.GetPoint().GetTime();
+
+        struct ends_filter : public liblas::FilterI
+        {
+            ends_filter(double a, double b) : liblas::FilterI(eInclusion), a_(a), b_(b) {}
+            bool filter(liblas::Point const& p) { return p.GetTime() == a_ || p.GetTime() == b_; }
+            double a_, b_;
+        };
+        std::vector<liblas::FilterPtr> filters(1, liblas::FilterPtr(new ends_filter(first, last)));
+        reader_las.SetFilters(filters);
+        reader_laz.SetFilters(filters);
+
+        std::size_t found = 0;
+        while (reader_las.ReadNextPoint())
+        {
+            ensure("LAZ has the point, too", reader_laz.ReadNextPoint());
+            ensure_equals(reader_laz.GetPoint(), reader_las.GetPoint());
+            ++found;
+        }
+        ensure("LAZ ends, too", !reader_laz.ReadNextPoint());
+        ensure("first and last point are found", found >= 2);
+
+        // No point matches: both readers just end
+        filters[0] = liblas::FilterPtr(new ends_filter(-1, -1));
+        std::ifstream ifs_las2(file_las.c_str(), std::ios::in | std::ios::binary);
+        std::ifstream ifs_laz2(file_laz.c_str(), std::ios::in | std::ios::binary);
+        liblas::Reader none_las = factory.CreateWithStream(ifs_las2);
+        liblas::Reader none_laz = factory.CreateWithStream(ifs_laz2);
+        none_las.SetFilters(filters);
+        none_laz.SetFilters(filters);
+        ensure("LAS: nothing", !none_las.ReadNextPoint());
+        ensure("LAZ: nothing", !none_laz.ReadNextPoint());
     }
 }
 

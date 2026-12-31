@@ -9,7 +9,9 @@
 #include <liblas/liblas.hpp>
 #include <tut/tut.hpp>
 #include <fstream>
+#include <sstream>
 #include <string>
+#include <vector>
 #include "liblas_test.hpp"
 #include "common.hpp"
 
@@ -277,5 +279,75 @@ namespace tut
 
     }
 
+    // Filters: no point is lost at the end, none is read behind the last one
+    namespace
+    {
+        // A file with one point per classification value. The header counts
+        // only the first "counted" points.
+        std::string make_classified(unsigned char const* classes, std::size_t size, std::size_t counted)
+        {
+            std::stringstream file(std::ios::in | std::ios::out | std::ios::binary);
+            {
+                liblas::Header header;
+                header.SetDataFormatId(liblas::ePointFormat0);
+                liblas::Writer writer(file, header);
+                for (std::size_t i = 0; i < size; ++i)
+                {
+                    liblas::Point point(&writer.GetHeader());
+                    point.SetCoordinates(static_cast<double>(i), 0, 0);
+                    point.SetClassification(liblas::Classification(classes[i]));
+                    writer.WritePoint(point);
+                }
+            }
+            std::string content = file.str();
+            // number of point records, little-endian, LAS 1.2
+            content[107] = static_cast<char>(counted);
+            content[108] = content[109] = content[110] = 0;
+            return content;
+        }
+
+        // The X coordinates of the points with classification 2
+        std::string filtered(std::string const& content, bool cached)
+        {
+            std::istringstream file(content, std::ios::in | std::ios::binary);
+            liblas::ReaderFactory factory;
+            liblas::Reader reader = cached ? factory.CreateCached(file, 0) : liblas::Reader(file);
+
+            std::vector<liblas::Classification> const classes(1, liblas::Classification(2));
+            liblas::FilterPtr filter(new liblas::ClassificationFilter(classes));
+            filter->SetType(liblas::FilterI::eInclusion);
+            reader.SetFilters(std::vector<liblas::FilterPtr>(1, filter));
+
+            std::ostringstream found;
+            while (reader.ReadNextPoint())
+            {
+                found << reader.GetPoint().GetX() << ' ';
+            }
+            return found.str();
+        }
+    }
+
+    template<>
+    template<>
+    void to::test<9>()
+    {
+        unsigned char const last[] = { 1, 1, 2 };
+        unsigned char const gaps[] = { 2, 1, 1, 2, 1, 1, 1, 2 };
+        unsigned char const none[] = { 1, 1, 1 };
+        unsigned char const behind[] = { 1, 1, 1, 2 };
+
+        for (int cached = 0; cached < 2; ++cached)
+        {
+            bool const c = cached == 1;
+            ensure_equals("last point", filtered(make_classified(last, 3, 3), c), "2 ");
+            ensure_equals("points after gaps", filtered(make_classified(gaps, 8, 8), c), "0 3 7 ");
+            ensure_equals("single point", filtered(make_classified(none, 1, 1), c), "");
+            ensure_equals("no match", filtered(make_classified(none, 3, 3), c), "");
+            for (std::size_t counted = 1; counted < 4; ++counted)
+            {
+                ensure_equals("data behind the last point", filtered(make_classified(behind, 4, counted), c), "");
+            }
+        }
+    }
 }
 

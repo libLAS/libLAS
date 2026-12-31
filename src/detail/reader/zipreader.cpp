@@ -229,46 +229,29 @@ void ZipReaderImpl::ReadNextPoint()
         m_ifs.seekg(m_zipReadStartPosition, std::ios::beg);
     }
 
-    if (m_current >= m_size ){
-        throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-    } 
-
     if (bNeedHeaderCheck) 
     {
         if (!(m_point->GetHeader() == m_header.get()))
             m_point->SetHeader(m_header.get());
     }
     
-    ReadIdiom();
-
-    // Filter the points and continue reading until we either find 
-    // one to keep or throw an exception.
-
-    bool bLastPoint = false;
-    if (!FilterPoint(*m_point))
+    // Read until a point passes the filters. LASzip reports an error when it
+    // is asked for more points than there are, so check the limit first.
+    do
     {
-        ReadIdiom();
-
-        while (!FilterPoint(*m_point))
+        if (m_current >= m_size)
         {
-            ReadIdiom();
-            if (m_current == m_size) 
-            {
-                bLastPoint = true;
-                break;
-            }
+            throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
         }
+
+        ReadIdiom();
     }
+    while (!FilterPoint(*m_point));
 
     if (!m_transforms.empty())
     {
         TransformPoint(*m_point);
     }
-
-    if (bLastPoint)
-        throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-
-
 }
 
 
