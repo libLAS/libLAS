@@ -27,6 +27,6 @@ http://liblas.org
 Prerequisites:
 
 - C++03 compiler
-- CMake 2.8 or later
+- CMake 3.5 or later
 - Boost C++ Libraries 1.42 or later
 - Libraries to enable detailed features: GDAL and PROJ4, libgeotiff, LASzip.
