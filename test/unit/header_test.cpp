@@ -448,4 +448,30 @@ namespace tut
         check_summary_copies<liblas::Summary>(header, point);
         check_summary_copies<liblas::CoordinateSummary>(header, point);
     }
+
+    // Test schemas that lack X, Y or Z
+    template<>
+    template<>
+    void to::test<16>()
+    {
+        char const* const names[] = { "X", "Y", "Z" };
+
+        for (unsigned int i = 0; i < 3; ++i)
+        {
+            liblas::Header h;
+            liblas::Schema schema(h.GetSchema());
+            schema.RemoveDimension(*schema.GetDimension(names[i]));
+
+            bool thrown = false;
+            try
+            {
+                h.SetSchema(schema);
+            }
+            catch (liblas::liblas_error const&)
+            {
+                thrown = true;
+            }
+            ensure(names[i], thrown);
+        }
+    }
 }
