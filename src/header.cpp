@@ -667,6 +667,8 @@ void Header::SetSchema(const Schema& format)
     m_schema.AddDimension(x);
 
     boost::optional< Dimension const& > y_c = m_schema.GetDimension("Y");
+    if (!y_c)
+        throw liblas_error("Y dimension not on schema, you\'ve got big problems!");
     liblas::Dimension y(*y_c);
     y.SetScale(m_scales.y);
     y.IsFinitePrecision(true);
@@ -674,7 +676,8 @@ void Header::SetSchema(const Schema& format)
     m_schema.AddDimension(y);
 
     boost::optional< Dimension const& > z_c = m_schema.GetDimension("Z");
-
+    if (!z_c)
+        throw liblas_error("Z dimension not on schema, you\'ve got big problems!");
     liblas::Dimension z(*z_c);
     z.SetScale(m_scales.z);
     z.IsFinitePrecision(true);
