@@ -71,6 +71,49 @@ namespace tut
 
     }
 
+    // Test comparison operator
+    template<>
+    template<>
+    void to::test<15>()
+    {
+        using liblas::Header;
+
+        Header h1;
+        h1.SetSystemId("system");
+        h1.SetSoftwareId("software");
+
+        Header h2(h1);
+        ensure("copy is equal", h1 == h2);
+
+        Header h3;
+        h3 = h1;
+        ensure("assigned header is equal", h1 == h3);
+
+        h2.SetSystemId("other");
+        ensure_not("system id differs", h1 == h2);
+        h2.SetSystemId("system");
+        ensure("system id is the same again", h1 == h2);
+
+        h2.SetSoftwareId("other");
+        ensure_not("software id differs", h1 == h2);
+        h2.SetSoftwareId("software");
+        ensure("software id is the same again", h1 == h2);
+
+        // The schemas have a different number of dimensions
+        h1.SetDataFormatId(liblas::ePointFormat0);
+        h2.SetDataFormatId(liblas::ePointFormat3);
+        ensure_not("fewer dimensions", h1 == h2);
+        ensure_not("more dimensions", h2 == h1);
+        ensure_not("schema with fewer dimensions", h1.GetSchema() == h2.GetSchema());
+        ensure_not("schema with more dimensions", h2.GetSchema() == h1.GetSchema());
+
+        // The extents have a different number of dimensions
+        liblas::Bounds<double> const flat(0, 0, 1, 1);
+        liblas::Bounds<double> const solid(0, 0, 0, 1, 1, 1);
+        ensure_not("extent with fewer dimensions", flat == solid);
+        ensure_not("extent with more dimensions", solid == flat);
+    }
+
     // Test Get/SetFileSignature
     template<>
     template<>

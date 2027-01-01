@@ -400,6 +400,8 @@ void dimension(size_type d)
 /// Is this Bounds equal to other?
 bool equal(Bounds<T> const& other) const
 {
+    if (dimension() != other.dimension()) return false;
+
     for (size_type i = 0; i < dimension(); i++) {
         if ( ranges[i] != other.ranges[i] )
             return false;
