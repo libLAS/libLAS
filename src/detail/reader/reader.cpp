@@ -156,81 +156,38 @@ void ReaderImpl::ReadNextPoint()
         m_ifs.seekg(m_header->GetDataOffset(), std::ios::beg);
     }
 
-    if (m_current >= m_size ){
-        throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-    } 
-
     if (bNeedHeaderCheck) 
     {
         if (!(m_point->GetHeader() == m_header.get()))
             m_point->SetHeader(m_header.get());
     }
     
-    try
+    // Read until a point passes the filters. The number of points in the
+    // header is the limit: there may be other data behind the last point.
+    do
     {
-        detail::read_n(m_point->GetData().front(), m_ifs, m_record_size);
-        ++m_current;
-        
-    } catch (std::runtime_error&)
-    {
-        // If the stream is no good anymore, we're done reading points
-        throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-
-    }
-
-    // Filter the points and continue reading until we either find 
-    // one to keep or throw an exception.
-
-    bool bLastPoint = false;
-    
-    if (!m_filters.empty())
-    {
-        if (!FilterPoint(*m_point))
+        if (m_current >= m_size)
         {
+            throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
+        }
 
-            try
-            {
-                detail::read_n(m_point->GetData().front(), m_ifs, m_record_size);
-                ++m_current;
-        
-            } catch (std::runtime_error&)
-            {
-                // If the stream is no good anymore, we're done reading points
-                throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-            }
-
-            while (!FilterPoint(*m_point))
-            {
-
-                try
-                {
-                    detail::read_n(m_point->GetData().front(), m_ifs, m_record_size);
-                    ++m_current;
-        
-                } catch (std::runtime_error&)
-                {
-                    // If the stream is no good anymore, we're done reading points
-                    throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-                }
-                if (m_current == m_size) 
-                {
-                    bLastPoint = true;
-                    break;
-                }
-            }
+        try
+        {
+            detail::read_n(m_point->GetData().front(), m_ifs, m_record_size);
+            ++m_current;
+        }
+        catch (std::runtime_error&)
+        {
+            // If the stream is no good anymore, we're done reading points
+            throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
         }
     }
-
+    while (!FilterPoint(*m_point));
 
     if (!m_transforms.empty())
     {
         TransformPoint(*m_point);
     }
-
-    if (bLastPoint)
-        throw std::out_of_range("ReadNextPoint: file has no more points to read, end of file reached");
-
-
 }
 
 liblas::Point const& ReaderImpl::ReadPointAt(std::size_t n)
