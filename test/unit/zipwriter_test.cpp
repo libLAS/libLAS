@@ -233,6 +233,8 @@ namespace tut
             liblas::Reader reader = factory.CreateWithStream(ifs);
             
             ensure_equals(reader.GetHeader().Compressed(), true);
+            ensure_distance("min x", reader.GetHeader().GetMinX(), 10.0, 0.1);
+            ensure_distance("max z", reader.GetHeader().GetMaxZ(), 90.0, 0.1);
 
             liblas::Point point(&reader.GetHeader()); // reusable cache
 
