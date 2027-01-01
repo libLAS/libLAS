@@ -61,7 +61,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <cstring> // std::memset, std::memcpy, std::strncpy
+#include <cstring> // std::memcmp, std::memset, std::memcpy, std::strncpy
 #include <cassert>
 #include <ctime>
 
@@ -162,14 +162,14 @@ bool Header::operator==(Header const& other) const
     if (m_scales != other.m_scales) return false;
     if (m_offsets != other.m_offsets) return false;
 
-    if (m_signature != other.m_signature) return false;
+    if (std::memcmp(m_signature, other.m_signature, eFileSignatureSize) != 0) return false;
     if (m_sourceId != other.m_sourceId) return false;
     if (m_reserved != other.m_reserved) return false;
     if (m_projectGuid != other.m_projectGuid) return false;
     if (m_versionMajor != other.m_versionMajor) return false;
     if (m_versionMinor != other.m_versionMinor) return false;
-    if (m_systemId != other.m_systemId) return false;
-    if (m_softwareId != other.m_softwareId) return false;
+    if (std::memcmp(m_systemId, other.m_systemId, eSystemIdSize) != 0) return false;
+    if (std::memcmp(m_softwareId, other.m_softwareId, eSoftwareIdSize) != 0) return false;
     if (m_createDOY != other.m_createDOY) return false;
     if (m_createYear != other.m_createYear) return false;
     if (m_headerSize != other.m_headerSize) return false;

@@ -787,6 +787,7 @@ bool Schema::operator==(const Schema& input) const
     index_by_index const& current = m_index.get<index>();
     index_by_index const& other = input.m_index.get<index>();
     
+    if (current.size() != other.size()) return false;
     
     for (uint32_t i = 0; i!= current.size(); ++i)
     {
