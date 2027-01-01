@@ -6,7 +6,9 @@
 // http://www.opensource.org/licenses/bsd-license.php)
 //
 #include <liblas/liblas.hpp>
+#include <liblas/utility.hpp>
 #include <tut/tut.hpp>
+#include <sstream>
 #include <string>
 #include <stdexcept>
 #include "common.hpp"
@@ -359,5 +361,91 @@ namespace tut
         ensure_equals(srs.GetWKT(), "");
 
     }
-}
 
+    namespace
+    {
+        // An empty LAS file whose header gives the record length as "length"
+        std::string make_empty_file(liblas::PointFormatName format, unsigned int length)
+        {
+            std::stringstream file(std::ios::in | std::ios::out | std::ios::binary);
+            {
+                liblas::Header header;
+                header.SetDataFormatId(format);
+                liblas::Writer writer(file, header);
+            }
+            std::string content = file.str();
+            content[105] = static_cast<char>(length & 0xff);
+            content[106] = static_cast<char>(length >> 8);
+            return content;
+        }
+
+        bool can_open(std::string const& content)
+        {
+            std::istringstream file(content, std::ios::in | std::ios::binary);
+            try
+            {
+                liblas::Reader reader(file);
+                return true;
+            }
+            catch (std::runtime_error const&)
+            {
+                return false;
+            }
+        }
+
+        template <typename T>
+        void check_summary_copies(liblas::Header const& header, liblas::Point const& point)
+        {
+            liblas::Header other(header);
+            other.SetScale(1, 1, 1);
+
+            T original;
+            original.SetHeader(header);
+            original.AddPoint(point);
+
+            T copied(original);
+            T assigned;
+            assigned.SetHeader(other);
+            assigned = original;
+
+            // The copies must not depend on the header of the original
+            original.SetHeader(other);
+
+            ensure_distance("copied", copied.GetPTree().template get<double>("summary.points.minimum.x"), 12.34, 0.0001);
+            ensure_distance("assigned", assigned.GetPTree().template get<double>("summary.points.maximum.x"), 12.34, 0.0001);
+        }
+    }
+
+    // Test files with a record length that is too short for the point format
+    template<>
+    template<>
+    void to::test<13>()
+    {
+        unsigned int const required[] = { 20, 28, 26, 34 };
+
+        for (unsigned int format = 0; format < 4; ++format)
+        {
+            liblas::PointFormatName const name = static_cast<liblas::PointFormatName>(format);
+            for (unsigned int length = 1; length < required[format]; ++length)
+            {
+                ensure("record too short", !can_open(make_empty_file(name, length)));
+            }
+            ensure("exact length", can_open(make_empty_file(name, required[format])));
+            ensure("extra bytes", can_open(make_empty_file(name, required[format] + 5)));
+        }
+    }
+
+    // Test that copies of a summary have their own header
+    template<>
+    template<>
+    void to::test<14>()
+    {
+        liblas::Header header;
+        header.SetScale(0.01, 0.01, 0.01);
+        liblas::Point point(&header);
+        point.SetCoordinates(12.34, 5, 6);
+
+        check_summary_copies<liblas::Summary>(header, point);
+        check_summary_copies<liblas::CoordinateSummary>(header, point);
+    }
+}

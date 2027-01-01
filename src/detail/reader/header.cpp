@@ -296,6 +296,19 @@ void Header::ReadHeader()
         m_header->SetSchema(schema);
     }
 
+    // liblas::Point reads the fields of the point format at fixed positions,
+    // so a record must be at least as long as its point format requires. The
+    // schema can come from a VLR and must agree with the record length, too.
+    std::size_t const required = liblas::Schema(m_header->GetDataFormatId()).GetByteSize();
+    if (record_length < required || m_header->GetSchema().GetByteSize() != record_length)
+    {
+        std::ostringstream msg;
+        msg << "The point data record length in the header, " << record_length
+            << ", does not match the point data format ("
+            << static_cast<int>(m_header->GetDataFormatId()) << ", at least "
+            << required << " bytes) or the schema of the file";
+        throw std::runtime_error(msg.str());
+    }
 }
 
 bool Header::HasLAS10PadSignature()

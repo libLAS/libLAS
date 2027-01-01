@@ -49,6 +49,21 @@ using namespace boost;
 
 namespace liblas { 
 
+namespace {
+
+// The points of a summary refer to the header of that summary. After copying
+// they still refer to the header of the original, which may not live as long.
+void attach_points(PointPtr const& minimum, PointPtr const& maximum, Header const& header, bool have_header)
+{
+    if (have_header)
+    {
+        minimum->SetHeader(&header);
+        maximum->SetHeader(&header);
+    }
+}
+
+} // anonymous namespace
+
 Summary::Summary() : 
     FilterI(liblas::FilterI::eInclusion),
     synthetic(0),
@@ -84,6 +99,7 @@ Summary::Summary(Summary const& other)
     , bHaveColor(other.bHaveColor)
     , bHaveTime(other.bHaveTime)
 {
+    attach_points(minimum, maximum, m_header, bHaveHeader);
 }
 
 Summary& Summary::operator=(Summary const& rhs)
@@ -104,6 +120,7 @@ Summary& Summary::operator=(Summary const& rhs)
         bHaveHeader = rhs.bHaveHeader;
         bHaveColor = rhs.bHaveColor;
         bHaveTime = rhs.bHaveTime;
+        attach_points(minimum, maximum, m_header, bHaveHeader);
     }
     return *this;
 }
@@ -591,6 +608,7 @@ CoordinateSummary::CoordinateSummary(CoordinateSummary const& other)
     , bHaveTime(other.bHaveTime)
     
 {
+    attach_points(minimum, maximum, m_header, bHaveHeader);
 }
 
 CoordinateSummary& CoordinateSummary::operator=(CoordinateSummary const& rhs)
@@ -607,6 +625,7 @@ CoordinateSummary& CoordinateSummary::operator=(CoordinateSummary const& rhs)
         bHaveHeader = rhs.bHaveHeader;
         bHaveColor = rhs.bHaveColor;
         bHaveTime = rhs.bHaveTime;        
+        attach_points(minimum, maximum, m_header, bHaveHeader);
     }
     return *this;
 }
