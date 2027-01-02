@@ -410,5 +410,61 @@ void Header::WriteLAS10PadSignature()
     detail::write_n(m_ofs, sgn2, sizeof(uint8_t));
 }
 
+PointExtent::PointExtent()
+    : m_count(0)
+{
+    std::fill(m_min, m_min + 3, 0);
+    std::fill(m_max, m_max + 3, 0);
+}
+
+void PointExtent::AddPoint(liblas::Point const& point)
+{
+    int32_t const raw[3] = { point.GetRawX(), point.GetRawY(), point.GetRawZ() };
+
+    for (int i = 0; i < 3; ++i)
+    {
+        if (m_count == 0 || raw[i] < m_min[i]) m_min[i] = raw[i];
+        if (m_count == 0 || raw[i] > m_max[i]) m_max[i] = raw[i];
+    }
+    ++m_count;
+}
+
+void PointExtent::write(std::ostream& ofs, liblas::Header const& header, uint32_t pointCount) const
+{
+    if (m_count == 0 || !ofs.good()) return;
+
+    double const old_min[3] = { header.GetMinX(), header.GetMinY(), header.GetMinZ() };
+    double const old_max[3] = { header.GetMaxX(), header.GetMaxY(), header.GetMaxZ() };
+
+    bool const has_extent = std::count(old_min, old_min + 3, 0.0) + std::count(old_max, old_max + 3, 0.0) != 6;
+    bool const appended = m_count != pointCount;
+    if (has_extent != appended) return;
+
+    double const scale[3] = { header.GetScaleX(), header.GetScaleY(), header.GetScaleZ() };
+    double const offset[3] = { header.GetOffsetX(), header.GetOffsetY(), header.GetOffsetZ() };
+
+    std::streamoff const orig_pos = ofs.tellp();
+
+    // Skip to first byte of Max X, followed by Min X, Max Y, Min Y, Max Z, Min Z
+    std::streamsize const dataPos = 179;
+    ofs.seekp(dataPos, std::ios::beg);
+    for (int i = 0; i < 3; ++i)
+    {
+        double const a = m_min[i] * scale[i] + offset[i];
+        double const b = m_max[i] * scale[i] + offset[i];
+        double max = (std::max)(a, b);
+        double min = (std::min)(a, b);
+        if (appended)
+        {
+            max = (std::max)(max, old_max[i]);
+            min = (std::min)(min, old_min[i]);
+        }
+        detail::write_n(ofs, max, sizeof(double));
+        detail::write_n(ofs, min, sizeof(double));
+    }
+
+    ofs.seekp(orig_pos, std::ios::beg);
+}
+
 
 }}} // namespace liblas::detail::writer

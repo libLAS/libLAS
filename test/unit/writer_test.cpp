@@ -37,6 +37,25 @@ namespace tut
                 ; // ignore, file may not exist
             }
         }
+
+        liblas::Header read_header() const
+        {
+            std::ifstream ifs(tmpfile_.c_str(), std::ios::in | std::ios::binary);
+            liblas::Reader reader(ifs);
+            return reader.GetHeader();
+        }
+
+        void check_extent(liblas::Bounds<double> const& expected, boost::uint32_t count) const
+        {
+            liblas::Header const header = read_header();
+            ensure_equals("point count", header.GetPointRecordsCount(), count);
+            ensure_distance("min x", header.GetMinX(), (expected.min)(0), 0.0001);
+            ensure_distance("min y", header.GetMinY(), (expected.min)(1), 0.0001);
+            ensure_distance("min z", header.GetMinZ(), (expected.min)(2), 0.0001);
+            ensure_distance("max x", header.GetMaxX(), (expected.max)(0), 0.0001);
+            ensure_distance("max y", header.GetMaxY(), (expected.max)(1), 0.0001);
+            ensure_distance("max z", header.GetMaxZ(), (expected.max)(2), 0.0001);
+        }
     };
 
     typedef test_group<laswriter_data> tg;
@@ -384,5 +403,80 @@ namespace tut
         std::string const content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
         ensure_equals("file size", content.size(), header_size + padding + point_size);
         ensure("padding is zero", content.substr(header_size, padding) == std::string(padding, '\0'));
+    }
+
+    // Min and max are updated if the header does not have them
+    template<>
+    template<>
+    void to::test<8>()
+    {
+        {
+            std::ofstream ofs(tmpfile_.c_str(), std::ios::out | std::ios::binary);
+            liblas::Header header;
+            header.SetScale(0.01, 0.01, 0.01);
+            header.SetOffset(1000, 0, 0);
+            liblas::Writer writer(ofs, header);
+            liblas::Point point(&writer.GetHeader());
+            point.SetCoordinates(1010.5, -20, 5);
+            writer.WritePoint(point);
+            point.SetCoordinates(990.25, 30, 7);
+            writer.WritePoint(point);
+            point.SetCoordinates(1000, 10, 6);
+            writer.WritePoint(point);
+        }
+        check_extent(liblas::Bounds<double>(990.25, -20, 5, 1010.5, 30, 7), 3);
+
+        // Points are appended, the extent grows
+        {
+            std::fstream fs(tmpfile_.c_str(), std::ios::in | std::ios::out | std::ios::binary | std::ios::ate);
+            liblas::Writer writer(fs, read_header());
+            liblas::Point point(&writer.GetHeader());
+            point.SetCoordinates(2000, 20, 1);
+            writer.WritePoint(point);
+        }
+        check_extent(liblas::Bounds<double>(990.25, -20, 1, 2000, 30, 7), 4);
+    }
+
+    // Min and max that were set by the user are kept
+    template<>
+    template<>
+    void to::test<9>()
+    {
+        {
+            std::ofstream ofs(tmpfile_.c_str(), std::ios::out | std::ios::binary);
+            liblas::Header header;
+            header.SetMin(0, 0, 0);
+            header.SetMax(100, 200, 300);
+            liblas::Writer writer(ofs, header);
+            liblas::Point point(&writer.GetHeader());
+            point.SetCoordinates(10, 20, 30);
+            writer.WritePoint(point);
+        }
+        check_extent(liblas::Bounds<double>(0, 0, 0, 100, 200, 300), 1);
+    }
+
+    // The extent is not known if there are already points in the file
+    template<>
+    template<>
+    void to::test<10>()
+    {
+        {
+            std::ofstream ofs(tmpfile_.c_str(), std::ios::out | std::ios::binary);
+            liblas::Header header;
+            liblas::Writer writer(ofs, header);
+            liblas::Point point(&writer.GetHeader());
+            point.SetCoordinates(10, 20, 30);
+            writer.WritePoint(point);
+        }
+        {
+            std::fstream fs(tmpfile_.c_str(), std::ios::in | std::ios::out | std::ios::binary | std::ios::ate);
+            liblas::Header header(read_header());
+            header.SetExtent(liblas::Bounds<double>(0, 0, 0, 0, 0, 0));
+            liblas::Writer writer(fs, header);
+            liblas::Point point(&writer.GetHeader());
+            point.SetCoordinates(40, 50, 60);
+            writer.WritePoint(point);
+        }
+        check_extent(liblas::Bounds<double>(0, 0, 0, 0, 0, 0), 2);
     }
 }

@@ -43,6 +43,7 @@
 #define LIBLAS_DETAIL_WRITER_HEADER_HPP_INCLUDED
 
 #include <liblas/header.hpp>
+#include <liblas/point.hpp>
 #include <liblas/detail/fwd.hpp>
 #include <liblas/detail/private_utility.hpp>
 // std
@@ -71,6 +72,31 @@ private:
     std::ostream& m_ofs;    
     liblas::Header m_header;
     uint32_t& m_pointCount;
+};
+
+// Collects the extent of the points that are written, for writers to put it
+// into the header block when they are done.
+class PointExtent
+{
+
+public:
+
+    PointExtent();
+
+    void AddPoint(liblas::Point const& point);
+
+    // Update min and max in the header block. header is the one in the file,
+    // pointCount is the number of all points in the file.
+    // New file: an extent that was set by the user is kept.
+    // Points were appended: the extent grows if necessary. If there is none,
+    // it stays like this, because the extent of the old points is not known.
+    void write(std::ostream& ofs, liblas::Header const& header, uint32_t pointCount) const;
+
+private:
+
+    uint32_t m_count;
+    int32_t m_min[3];
+    int32_t m_max[3];
 };
 
 }}} // namespace liblas::detail::writer

@@ -96,6 +96,7 @@ protected:
 
 private:
     uint32_t m_pointCount;
+    writer::PointExtent m_extent;
 
     boost::scoped_ptr<LASzipper> m_zipper;
     boost::scoped_ptr<ZipPoint> m_zipPoint;

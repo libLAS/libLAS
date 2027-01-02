@@ -90,6 +90,7 @@ protected:
 private:
 
     uint32_t m_pointCount;
+    writer::PointExtent m_extent;
 
     // block copying operations
     WriterImpl(WriterImpl const& other);
