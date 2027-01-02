@@ -91,6 +91,7 @@ private:
 
     uint32_t m_pointCount;
     writer::PointExtent m_extent;
+    writer::PointsByReturn m_returns;
 
     // block copying operations
     WriterImpl(WriterImpl const& other);

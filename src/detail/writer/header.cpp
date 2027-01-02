@@ -466,5 +466,43 @@ void PointExtent::write(std::ostream& ofs, liblas::Header const& header, uint32_
     ofs.seekp(orig_pos, std::ios::beg);
 }
 
+PointsByReturn::PointsByReturn()
+    : m_count(0)
+{
+    std::fill(m_returns, m_returns + eReturns, 0);
+}
+
+void PointsByReturn::AddPoint(liblas::Point const& point)
+{
+    // The header block has no field for other return numbers
+    uint16_t const number = point.GetReturnNumber();
+    if (number >= 1 && number <= eReturns) ++m_returns[number - 1];
+    ++m_count;
+}
+
+void PointsByReturn::write(std::ostream& ofs, liblas::Header const& header, uint32_t pointCount) const
+{
+    if (m_count == 0 || !ofs.good()) return;
+
+    liblas::Header::RecordsByReturnArray const& old = header.GetPointRecordsByReturnCount();
+
+    bool const has_counts = std::count(old.begin(), old.begin() + eReturns, 0u) != eReturns;
+    bool const appended = m_count != pointCount;
+    if (has_counts != appended) return;
+
+    std::streamoff const orig_pos = ofs.tellp();
+
+    // Skip to first byte of number of points by return
+    std::streamsize const dataPos = 111;
+    ofs.seekp(dataPos, std::ios::beg);
+    for (int i = 0; i < eReturns; ++i)
+    {
+        uint32_t const count = old[i] + m_returns[i];
+        detail::write_n(ofs, count, sizeof(count));
+    }
+
+    ofs.seekp(orig_pos, std::ios::beg);
+}
+
 
 }}} // namespace liblas::detail::writer

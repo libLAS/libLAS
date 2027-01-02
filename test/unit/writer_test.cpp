@@ -56,6 +56,24 @@ namespace tut
             ensure_distance("max y", header.GetMaxY(), (expected.max)(1), 0.0001);
             ensure_distance("max z", header.GetMaxZ(), (expected.max)(2), 0.0001);
         }
+
+        void write_returns(liblas::Writer& writer, boost::uint16_t const* numbers, int count) const
+        {
+            liblas::Point point(&writer.GetHeader());
+            for (int i = 0; i < count; ++i)
+            {
+                point.SetReturnNumber(numbers[i]);
+                writer.WritePoint(point);
+            }
+        }
+
+        void check_returns(unsigned int r1, unsigned int r2, unsigned int r3, unsigned int r4, unsigned int r5) const
+        {
+            liblas::Header const header = read_header();
+            unsigned int const expected[] = { r1, r2, r3, r4, r5 };
+            for (int i = 0; i < 5; ++i)
+                ensure_equals("points by return", header.GetPointRecordsByReturnCount().at(i), expected[i]);
+        }
     };
 
     typedef test_group<laswriter_data> tg;
@@ -478,5 +496,56 @@ namespace tut
             writer.WritePoint(point);
         }
         check_extent(liblas::Bounds<double>(0, 0, 0, 0, 0, 0), 2);
+    }
+
+    // The number of points by return is updated if the header does not have it
+    template<>
+    template<>
+    void to::test<11>()
+    {
+        {
+            std::ofstream ofs(tmpfile_.c_str(), std::ios::out | std::ios::binary);
+            liblas::Header header;
+            liblas::Writer writer(ofs, header);
+            boost::uint16_t const numbers[] = { 1, 2, 1, 5, 1, 3, 0, 7 };
+            write_returns(writer, numbers, 8);
+        }
+        // 0 and 7 are not counted, there are only 5 fields
+        check_returns(3, 1, 1, 0, 1);
+
+        // Points are appended
+        {
+            std::fstream fs(tmpfile_.c_str(), std::ios::in | std::ios::out | std::ios::binary | std::ios::ate);
+            liblas::Writer writer(fs, read_header());
+            boost::uint16_t const numbers[] = { 4, 1 };
+            write_returns(writer, numbers, 2);
+        }
+        check_returns(4, 1, 1, 1, 1);
+        ensure_equals("point count", read_header().GetPointRecordsCount(), 10u);
+    }
+
+    // Numbers that were set by the user are kept, and unknown ones stay unknown
+    template<>
+    template<>
+    void to::test<12>()
+    {
+        boost::uint16_t const numbers[] = { 1, 2 };
+        {
+            std::ofstream ofs(tmpfile_.c_str(), std::ios::out | std::ios::binary);
+            liblas::Header header;
+            header.SetPointRecordsByReturnCount(0, 100);
+            liblas::Writer writer(ofs, header);
+            write_returns(writer, numbers, 2);
+        }
+        check_returns(100, 0, 0, 0, 0);
+
+        {
+            std::fstream fs(tmpfile_.c_str(), std::ios::in | std::ios::out | std::ios::binary | std::ios::ate);
+            liblas::Header header(read_header());
+            header.SetPointRecordsByReturnCount(0, 0);
+            liblas::Writer writer(fs, header);
+            write_returns(writer, numbers, 2);
+        }
+        check_returns(0, 0, 0, 0, 0);
     }
 }

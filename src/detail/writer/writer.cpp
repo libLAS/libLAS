@@ -94,17 +94,22 @@ void WriterImpl::WritePoint(liblas::Point const& point)
     } 
     m_point_writer->write(point);
     m_extent.AddPoint(point);
+    m_returns.AddPoint(point);
 
 }
 
 WriterImpl::~WriterImpl()
 {
-    // Try to update the point count and the extent on our way out, but we don't really
+    // Try to update the point counts and the extent on our way out, but we don't really
     // care if we weren't able to write it.
     try
     {
         UpdatePointCount(m_pointCount);
-        if (m_header_writer) m_extent.write(m_ofs, m_header_writer->GetHeader(), m_pointCount);
+        if (m_header_writer)
+        {
+            m_extent.write(m_ofs, m_header_writer->GetHeader(), m_pointCount);
+            m_returns.write(m_ofs, m_header_writer->GetHeader(), m_pointCount);
+        }
         
     } catch (std::runtime_error const&)
     {

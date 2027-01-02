@@ -235,6 +235,7 @@ namespace tut
             ensure_equals(reader.GetHeader().Compressed(), true);
             ensure_distance("min x", reader.GetHeader().GetMinX(), 10.0, 0.1);
             ensure_distance("max z", reader.GetHeader().GetMaxZ(), 90.0, 0.1);
+            ensure_equals("points by return", reader.GetHeader().GetPointRecordsByReturnCount().at(0), reader.GetHeader().GetPointRecordsCount());
 
             liblas::Point point(&reader.GetHeader()); // reusable cache
 
