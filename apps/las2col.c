@@ -569,7 +569,7 @@ uint64_t morton2D_encodeOscar(uint64_t *answer, LASPointH p, unsigned int factor
 int64_t S64(const char *s) {
 	int64_t i;
 	char c ;
-	int scanned = sscanf(s, "lld%" SCNd64 "%c", &i, &c);
+	int scanned = sscanf(s, "%lld%c", &i, &c);
 	if (scanned == 1) return i;
 	fprintf(stderr, "ERROR: parsing string to int64_t.\n");
 	exit(1);
@@ -999,14 +999,17 @@ int main(int argc, char *argv[])
 
         MT_set_lock(&dataLock);
         while (done == 0) {
-            /*Sleep and wait for data to be read*/
-            MT_cond_wait(&mainCond,&dataLock);
+            /*Check before waiting, the write threads can be done already*/
             done = 1;
             for (i = 0; i < num_of_entries; i++) {
                 if (dataWriteT[i].values != NULL) {
                     done = 0;
                     break;
                 }
+            }
+            if (done == 0) {
+                /*Sleep and wait for data to be written*/
+                MT_cond_wait(&mainCond,&dataLock);
             }
         }
         num_files--;
@@ -1025,6 +1028,9 @@ int main(int argc, char *argv[])
     MT_unset_lock(&dataLock);
 
     /* Wait for Threads to Finish */
+    for (i=0; i<num_read_threads; i++) {
+        pthread_join(readThreads[i], NULL);
+    }
     for (i=0; i<num_of_entries; i++) {
         pthread_join(writeThreads[i], NULL);
     }
