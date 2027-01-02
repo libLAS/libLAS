@@ -153,7 +153,7 @@ struct postRow {
     uint32_t vardSize;
 };
 
-void print_header(FILE *file, LASHeaderH header, const char* file_name);
+void print_header(FILE *file, LASHeaderH header, const char* file_name, int bSkipVLR, int bWKT);
 
 void usage()
 {
@@ -234,7 +234,7 @@ uint64_t bigEndian_double(double a)
         dst[7] = src[0];
     }
     else
-        b = *(uint64_t *)&a;
+        memcpy(&b, &a, sizeof(b));
 
         return b;
 }
@@ -472,7 +472,7 @@ int main(int argc, char *argv[])
 
     if (verbose)
     {
-        print_header(stderr, header, file_name_in);
+        print_header(stderr, header, file_name_in, FALSE, FALSE);
     }
 
     // Compute factors to add to X and Y and check sanity of generated codes

@@ -55,12 +55,13 @@
 #include <cstdlib> // std::size_t
 #include <string>
 
-// Fake out the compiler if we don't have libgeotiff includes already
+// Declare the libgeotiff types if we don't have libgeotiff includes already.
+// They must be the same types as in geotiff.h and geo_simpletags.h.
 #if !defined(__geotiff_h_) && !defined(LIBGEOTIFF_GEOTIFF_H_)
-typedef struct GTIFS *GTIF;
+typedef struct gtiff GTIF;
 #endif
 #if !defined(__geo_simpletags_h_) && !defined(LIBGEOTIFF_GEO_SIMPLETAGS_H_)
-typedef struct ST_TIFFS *ST_TIFF;
+struct ST_TIFF;
 #endif
 
 namespace liblas {

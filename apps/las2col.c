@@ -151,7 +151,7 @@
 
 
 
-void print_header(FILE *file, LASHeaderH header, const char* file_name);
+void print_header(FILE *file, LASHeaderH header, const char* file_name, int bSkipVLR, int bWKT);
 
 void usage()
 {
@@ -371,7 +371,7 @@ void* readFile(void *arg) {
 
         if (verbose)
         {
-            print_header(stderr, header, file_name_in);
+            print_header(stderr, header, file_name_in, FALSE, FALSE);
         }
 
         /*Allocate arrays for the columns*/
