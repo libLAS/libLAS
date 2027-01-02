@@ -99,6 +99,28 @@ private:
     int32_t m_max[3];
 };
 
+// Counts the points that are written by return number, for the header block.
+class PointsByReturn
+{
+
+public:
+
+    PointsByReturn();
+
+    void AddPoint(liblas::Point const& point);
+
+    // Update the number of points by return in the header block, with the
+    // same rules and parameters as PointExtent::write().
+    void write(std::ostream& ofs, liblas::Header const& header, uint32_t pointCount) const;
+
+private:
+
+    enum { eReturns = 5 };
+
+    uint32_t m_count;
+    uint32_t m_returns[eReturns];
+};
+
 }}} // namespace liblas::detail::writer
 
 #endif // LIBLAS_DETAIL_WRITER_HEADER_HPP_INCLUDED

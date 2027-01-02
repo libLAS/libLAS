@@ -145,18 +145,25 @@ void ZipWriterImpl::WritePoint(liblas::Point const& point)
     }
     ++m_pointCount;
     m_header->SetPointRecordsCount(m_pointCount);
-    m_extent.AddPoint(data == &point.GetData() ? point : resized);
+
+    liblas::Point const& written = data == &point.GetData() ? point : resized;
+    m_extent.AddPoint(written);
+    m_returns.AddPoint(written);
 }
 
 ZipWriterImpl::~ZipWriterImpl()
 {
-    // Try to update the point count and the extent on our way out, but we don't really
+    // Try to update the point counts and the extent on our way out, but we don't really
     // care if we weren't able to write it.
 
     try
     {
         UpdatePointCount(0);
-        if (m_header_writer) m_extent.write(m_ofs, m_header_writer->GetHeader(), m_pointCount);
+        if (m_header_writer)
+        {
+            m_extent.write(m_ofs, m_header_writer->GetHeader(), m_pointCount);
+            m_returns.write(m_ofs, m_header_writer->GetHeader(), m_pointCount);
+        }
     } catch (std::runtime_error const&)
     {
         // ignore?
