@@ -152,6 +152,7 @@
 
 
 void print_header(FILE *file, LASHeaderH header, const char* file_name, int bSkipVLR, int bWKT);
+uint64_t morton2D_encodeOscar(uint64_t *answer, LASPointH p, unsigned int factorX, unsigned int factorY);
 
 void usage()
 {
@@ -242,10 +243,10 @@ typedef void (*f_ptr)( void );
 MT_Lock dataLock;
 MT_Cond mainCond, writeTCond, readCond;
 int entries[NUM_OF_ENTRIES];
-double (*entriesFuncD[NUM_OF_ENTRIES])();
-int (*entriesFuncI[NUM_OF_ENTRIES])();
-short (*entriesFuncS[NUM_OF_ENTRIES])();
-char (*entriesFuncC[NUM_OF_ENTRIES])();
+double (*entriesFuncD[NUM_OF_ENTRIES])(LASPointH);
+unsigned short (*entriesFuncS[NUM_OF_ENTRIES])(LASPointH);
+char (*entriesFuncC[NUM_OF_ENTRIES])(LASPointH);
+unsigned short (*entriesFuncColor[NUM_OF_ENTRIES])(LASColorH);
 int entriesType[NUM_OF_ENTRIES];
 char **files_name_in = NULL;
 int files_in_index = 0 ;
@@ -478,14 +479,14 @@ void* readFile(void *arg) {
                         ((char*) dataWriteTT[j].values)[index] = entriesFuncC[j](p);
                         break;
                     case ENTRY_k:
-                        entriesFuncD[j](&res, p, factorX, factorY);
+                        morton2D_encodeOscar(&res, p, factorX, factorY);
                         ((int64_t*)dataWriteTT[j].values)[index] = res;
                         break;
                     case ENTRY_R:
                     case ENTRY_G:
                     case ENTRY_B:
                         color = (color == NULL) ? LASPoint_GetColor(p) : color;
-                        ((unsigned short*) dataWriteTT[j].values)[index] = entriesFuncS[j](color);;
+                        ((unsigned short*) dataWriteTT[j].values)[index] = entriesFuncColor[j](color);
                         break;
                     case ENTRY_M:
                         ((unsigned int*)dataWriteTT[j].values)[index] = index;
@@ -780,9 +781,6 @@ int main(int argc, char *argv[])
             case 'k':
                 entries[i] = ENTRY_k;
                 entriesType[i] = sizeof(int64_t);
-	            /*Changes for Oscar's new Morton code function*/
-                //entriesFunc[i] = (void*)morton2D_encode;
-                entriesFuncD[i] = (void*)morton2D_encodeOscar;
                 break;
                 /* // the x coordinate  double*/
             case 'x':
@@ -866,19 +864,19 @@ int main(int argc, char *argv[])
             case 'R':
                 entries[i] = ENTRY_R;
                 entriesType[i] = sizeof(unsigned short);
-                entriesFuncS[i] = (void*)LASColor_GetRed;
+                entriesFuncColor[i] = (void*)LASColor_GetRed;
                 break;
                 /* the green channel color */
             case 'G':
                 entries[i] = ENTRY_G;
                 entriesType[i] = sizeof(unsigned short);
-                entriesFuncS[i] = (void*)LASColor_GetGreen;
+                entriesFuncColor[i] = (void*)LASColor_GetGreen;
                 break;
                 /* the blue channel color */
             case 'B':
                 entries[i] = ENTRY_B;
                 entriesType[i] = sizeof(unsigned short);
-                entriesFuncS[i] = (void*)LASColor_GetBlue;
+                entriesFuncColor[i] = (void*)LASColor_GetBlue;
                 break;
             case 'M':
                 entries[i] = ENTRY_M;
