@@ -13,6 +13,14 @@ else ()
   set (PROJECT_ROOT_DIR "..")
 endif ()
 
+# PROJ is linked as an imported target. The target must exist in projects
+# that use libLAS, so liblas-config.cmake has to look for PROJ then, too.
+if ("${PROJ_LIBRARIES}" MATCHES "PROJ::proj")
+  set (LIBLAS_DEPENDS_ON_PROJ TRUE)
+else ()
+  set (LIBLAS_DEPENDS_ON_PROJ FALSE)
+endif ()
+
 # Now create the liblas-config files using the .in templates
 configure_file (liblas-config.cmake.in
   ${CMAKE_CURRENT_BINARY_DIR}/liblas-config.cmake @ONLY)
